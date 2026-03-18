@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>CyberAI Shield | SOC Dashboard</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#06b6d4",
+                        "accent": "#00f2ff",
+                        "background-light": "#f8f5f8",
+                        "background-dark": "#020617",
+                        "card-dark": "#160b1a",
+                        "border-dark": "#2d1636",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .glass-nav { background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(6, 182, 212, 0.3); box-shadow: 0 4px 20px -5px rgba(6, 182, 212, 0.2); }
+        .glow-card { border: 1px solid rgba(6, 182, 212, 0.2); box-shadow: 0 0 25px rgba(6, 182, 212, 0.08); transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .glow-card:hover { box-shadow: 0 0 40px rgba(6, 182, 212, 0.25); border-color: rgba(6, 182, 212, 0.6); }
+        .sidebar-active { background: linear-gradient(90deg, rgba(6, 182, 212, 0.2) 0%, rgba(6, 182, 212, 0) 100%); border-left: 3px solid #06b6d4; color: #06b6d4; box-shadow: -10px 0 20px -5px rgba(6, 182, 212, 0.3); }
+        .glow-button { box-shadow: 0 0 15px rgba(6, 182, 212, 0.4); transition: all 0.3s ease; }
+        .glow-button:hover { box-shadow: 0 0 25px rgba(6, 182, 212, 0.7); filter: brightness(1.1); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+    </style>
+    <link href="css/main.css" rel="stylesheet"/>
+</head>
+<body class="bg-background-dark font-display text-slate-100 overflow-x-hidden">
+
+<div id="dashboard-content" class="space-y-8">
+    <!-- Stats Grid -->
+            <section class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <p class="text-slate-400 text-sm font-medium mb-1">Total Uploads</p>
+                    <h3 id="stat-uploads" class="text-3xl font-bold tracking-tight text-white">--</h3>
+                </div>
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <p class="text-slate-400 text-sm font-medium mb-1">Threats Detected</p>
+                    <h3 id="stat-threats" class="text-3xl font-bold tracking-tight text-accent">--</h3>
+                </div>
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <p class="text-slate-400 text-sm font-medium mb-1 text-rose-400">Critical Threats</p>
+                    <h3 id="stat-critical" class="text-3xl font-bold tracking-tight text-rose-500">--</h3>
+                </div>
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <p class="text-slate-400 text-sm font-medium mb-1 text-amber-400">High Risk</p>
+                    <h3 id="stat-high" class="text-3xl font-bold tracking-tight text-amber-500">--</h3>
+                </div>
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <p class="text-slate-400 text-sm font-medium mb-1 text-primary">Risk Score</p>
+                    <h3 id="stat-risk" class="text-3xl font-bold tracking-tight text-primary">--</h3>
+                </div>
+            </section>
+
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <h4 class="text-sm font-bold text-slate-300 mb-6 flex items-center gap-2">Attack Type Distribution</h4>
+                    <div id="type-bars" class="space-y-4 text-white">
+                        <!-- Dynamic bars injected here -->
+                        <div class="text-xs text-slate-500">Loading metrics...</div>
+                    </div>
+                </div>
+                <div class="glow-card bg-card-dark border border-border-dark p-6 rounded-2xl">
+                    <h4 class="text-sm font-bold text-slate-300 mb-6">Live Severity Exposure</h4>
+                    <div id="severity-bars" class="space-y-4 text-white">
+                        <!-- Dynamic bars injected here -->
+                    </div>
+                </div>
+            </section>
+
+            <section class="glow-card bg-card-dark border border-border-dark rounded-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-border-dark flex items-center justify-between">
+                    <h4 class="text-sm font-bold text-slate-300">Recent Threat Events</h4>
+                    <a href="threats.html" class="text-primary text-xs font-bold hover:underline">View All</a>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="text-[10px] uppercase tracking-wider text-slate-500 bg-white/5">
+                                <th class="px-6 py-3 font-bold">Detected</th>
+                                <th class="px-6 py-3 font-bold">Threat Type</th>
+                                <th class="px-6 py-3 font-bold">Source IP</th>
+                                <th class="px-6 py-3 font-bold">Severity</th>
+                                <th class="px-6 py-3 font-bold">Confidence</th>
+                                <th class="px-6 py-3 font-bold">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-tbody" class="divide-y divide-border-dark text-slate-300">
+                            <tr><td colspan="6" class="px-6 py-8 text-center text-slate-500 text-xs">Awaiting log ingestion...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+</div>
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script>
+    buildLayout('dashboard');
+    if (!requireAuth()) throw '';
+    const user = Auth.getUser();
+    document.getElementById('user-name').textContent = user.name;
+    document.getElementById('user-avatar-initials').textContent = user.name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);
+
+    async function loadStats() {
+        try {
+            const stats = await api('GET', '/dashboard/stats');
+            
+            // Stats
+            document.getElementById('stat-uploads').textContent = stats.total_uploads;
+            document.getElementById('stat-threats').textContent = stats.total_threats.toLocaleString();
+            document.getElementById('stat-critical').textContent = (stats.severity_counts || {}).critical || 0;
+            document.getElementById('stat-high').textContent = (stats.severity_counts || {}).high || 0;
+            document.getElementById('stat-risk').textContent = (stats.latest_risk_score || 0).toFixed(1);
+
+            // Types
+            const types = stats.type_counts || {};
+            const typeTotal = Object.values(types).reduce((a,b)=>a+b, 0) || 1;
+            document.getElementById('type-bars').innerHTML = Object.entries(types)
+                .sort((a,b)=>b[1]-a[1]).slice(0,4)
+                .map(([t,cnt]) => {
+                    const pct = (cnt/typeTotal*100).toFixed(0);
+                    return `<div>
+                        <div class="flex justify-between text-[10px] mb-1 uppercase tracking-wider"><span>${t.replace(/_/g,' ')}</span><span>${pct}%</span></div>
+                        <div class="w-full bg-white/5 h-1.5 rounded-full overflow-hidden"><div class="bg-primary h-full" style="width:${pct}%"></div></div>
+                    </div>`;
+                }).join('');
+
+            // Severity
+            const sev = stats.severity_counts || {};
+            const sevTotal = Object.values(sev).reduce((a,b)=>a+b, 0) || 1;
+            const sevMeta = { critical: 'bg-rose-500', high: 'bg-amber-500', medium: 'bg-cyan-500', low: 'bg-emerald-500' };
+            document.getElementById('severity-bars').innerHTML = ['critical','high','medium','low'].map(s => {
+                const cnt = sev[s] || 0;
+                const pct = (cnt/sevTotal*100).toFixed(0);
+                return `<div>
+                    <div class="flex justify-between text-[10px] mb-1 uppercase tracking-wider"><span>${s}</span><span>${cnt}</span></div>
+                    <div class="w-full bg-white/5 h-1.5 rounded-full overflow-hidden"><div class="${sevMeta[s]} h-full" style="width:${pct}%"></div></div>
+                </div>`;
+            }).join('');
+
+            // Table
+            const recent = stats.recent_threats || [];
+            if (recent.length > 0) {
+                document.getElementById('recent-tbody').innerHTML = recent.map(t => `
+                    <tr class="hover:bg-white/5 transition-colors border-b border-border-dark last:border-0 text-sm">
+                        <td class="px-6 py-4 text-xs font-mono text-slate-500">${relTime(t.detected_at)}</td>
+                        <td class="px-6 py-4 font-bold text-white">${threatIcon(t.threat_type)} ${t.threat_type.toUpperCase()}</td>
+                        <td class="px-6 py-4 font-mono text-xs text-primary">${t.source_ip || '--'}</td>
+                        <td class="px-6 py-4">${severityBadge(t.severity)}</td>
+                        <td class="px-6 py-4 text-xs font-bold">${(t.confidence*100).toFixed(1)}%</td>
+                        <td class="px-6 py-4"><a href="threats?id=${t.id}" class="text-primary hover:underline text-xs font-bold">ANALYZE</a></td>
+                    </tr>
+                `).join('');
+            }
+
+        } catch(e) { console.warn(e); }
+    }
+
+    loadStats();
+    setInterval(loadStats, 15000);
+</script>
+</body>
+</html>

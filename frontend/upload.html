@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Upload Logs | CyberAI Shield</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#06b6d4",
+                        "accent-blue": "#00f2ff",
+                        "background-light": "#f8f5f8",
+                        "background-dark": "#020617",
+                        "surface-dark": "#050814",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+    </style>
+    <link href="css/main.css" rel="stylesheet"/>
+</head>
+<body class="bg-background-dark font-display text-slate-100 overflow-x-hidden">
+
+<div id="upload-content" class="space-y-8">
+
+
+        <div class="max-w-5xl mx-auto py-12 px-6">
+            <div id="drop-zone" class="glass-panel p-10 rounded-2xl shadow-2xl relative overflow-hidden mb-12"
+                 ondragover="e=>e.preventDefault();this.classList.add('drag-over')" 
+                 ondragleave="this.classList.remove('drag-over')"
+                 ondrop="handleDrop(event)"
+                 onclick="document.getElementById('file-input').click()">
+                <div class="relative z-10 text-center">
+                    <div class="neon-border py-16 rounded-xl bg-primary/5 group transition-all">
+                        <span class="material-symbols-outlined !text-6xl text-primary mb-4 group-hover:scale-110 transition-transform">cloud_upload</span>
+                        <h3 class="text-xl font-bold text-white mb-2">Drag & Drop Log Files</h3>
+                        <p class="text-slate-400 text-sm mb-6">Supports .log, .json, .csv, .txt (Max 500MB)</p>
+                        <button class="bg-primary text-white font-bold px-8 py-3 rounded-xl neon-glow">Browse Local Files</button>
+                        <input type="file" id="file-input" multiple accept=".log,.json,.csv,.txt" class="hidden" onchange="handleFiles(this.files)">
+                    </div>
+                </div>
+            </div>
+
+            <div id="active-section" class="hidden space-y-4 mb-12">
+                <h3 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">sync</span> Active Ingestion
+                </h3>
+                <div id="active-list" class="space-y-4"></div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold text-slate-100">Upload History</h3>
+                    <button onclick="loadUploads()" class="text-xs text-primary font-bold hover:underline">RELOAD HISTORY</button>
+                </div>
+                <div class="glass-panel rounded-xl overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-white/5 text-[10px] uppercase tracking-wider text-slate-500">
+                            <tr>
+                                <th class="px-6 py-4">Filename</th>
+                                <th class="px-6 py-4">Type</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4">Threats</th>
+                                <th class="px-6 py-4">Risk</th>
+                                <th class="px-6 py-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="uploads-tbody" class="divide-y divide-white/5 text-slate-300">
+                            <tr><td colspan="6" class="px-6 py-8 text-center text-slate-600">No history found. Ready for ingestion.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script>
+    buildLayout('upload');
+    if(!requireAuth()) throw '';
+
+    let selectedType = 'generic';
+    const activePolling = {};
+
+    function selectType(btn, type) {
+        selectedType = type;
+        document.querySelectorAll('.log-type-btn').forEach(b => b.classList.remove('sel'));
+        btn.classList.add('sel');
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        document.getElementById('drop-zone').classList.remove('drag-over');
+        handleFiles(e.dataTransfer.files);
+    }
+
+    async function handleFiles(files) {
+        for (const file of Array.from(files)) {
+            await uploadFile(file);
+        }
+    }
+
+    async function uploadFile(file) {
+        const id = 'UPLOADING-' + Date.now();
+        addActiveUI(id, file.name);
+
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('log_type', selectedType);
+
+        try {
+            const resp = await api('POST', '/logs/upload', fd, true);
+            const uploadId = resp.upload_id;
+            updateActiveUI(id, 'analysing', 50);
+            
+            const poll = setInterval(async () => {
+                try {
+                    const status = await api('GET', `/logs/${uploadId}`);
+                    if (status.status === 'done' || status.status === 'failed') {
+                        clearInterval(poll);
+                        updateActiveUI(id, status.status, 100);
+                        setTimeout(() => removeActiveUI(id), 2000);
+                        loadUploads();
+                        if (status.status === 'done') showToast(`Successfully ingested ${file.name}`, 'success');
+                    }
+                } catch(e) { clearInterval(poll); }
+            }, 3000);
+            activePolling[id] = poll;
+
+        } catch(e) {
+            updateActiveUI(id, 'failed', 0);
+            showToast('Upload failed: ' + e.message, 'error');
+            setTimeout(() => removeActiveUI(id), 4000);
+        }
+    }
+
+    function addActiveUI(id, name) {
+        document.getElementById('active-section').classList.remove('hidden');
+        const item = document.createElement('div');
+        item.id = id;
+        item.className = 'glass-panel p-5 rounded-xl border-l-4 border-primary transition-all duration-500';
+        item.innerHTML = `
+            <div class="flex items-center gap-5 mb-3">
+                <div class="size-10 bg-primary/20 rounded flex items-center justify-center text-primary">
+                    <span class="material-symbols-outlined">data_object</span>
+                </div>
+                <div class="flex-1">
+                    <h4 class="text-white font-bold text-sm">${name}</h4>
+                    <p id="label-${id}" class="text-[10px] text-slate-500 uppercase tracking-widest mt-1">Pending...</p>
+                </div>
+            </div>
+            <div class="w-full bg-slate-800 h-1 rounded-full overflow-hidden">
+                <div id="bar-${id}" class="bg-primary h-full transition-all duration-700" style="width:10%"></div>
+            </div>`;
+        document.getElementById('active-list').prepend(item);
+    }
+
+    function updateActiveUI(id, status, pct) {
+        const bar = document.getElementById('bar-' + id);
+        const lbl = document.getElementById('label-' + id);
+        if (bar) bar.style.width = pct + '%';
+        if (lbl) lbl.textContent = status.toUpperCase() + '...';
+        if (status === 'done') document.getElementById(id).style.borderLeftColor = '#10b981';
+        if (status === 'failed') document.getElementById(id).style.borderLeftColor = '#ef4444';
+    }
+
+    function removeActiveUI(id) {
+        const el = document.getElementById(id);
+        if (el) {
+            el.style.opacity = '0';
+            setTimeout(() => {
+                el.remove();
+                if (document.getElementById('active-list').children.length === 0) {
+                    document.getElementById('active-section').classList.add('hidden');
+                }
+            }, 500);
+        }
+    }
+
+    async function loadUploads() {
+        try {
+            const data = await api('GET', '/logs/');
+            const tbody = document.getElementById('uploads-tbody');
+            if (!data.length) return;
+            tbody.innerHTML = data.map(u => `
+                <tr class="hover:bg-white/5 border-b border-white/5 last:border-0 transition-colors">
+                    <td class="px-6 py-4 font-medium text-white">${u.original_filename}</td>
+                    <td class="px-6 py-4"><span class="bg-primary/10 text-primary text-[10px] px-2 py-0.5 rounded-full border border-primary/20">${u.log_type.toUpperCase()}</span></td>
+                    <td class="px-6 py-4 text-xs ${u.status === 'done' ? 'text-emerald-500' : 'text-amber-500'}">${u.status.toUpperCase()}</td>
+                    <td class="px-6 py-4 font-bold ${u.threat_count > 0 ? 'text-rose-500' : 'text-emerald-500'}">${u.threat_count ?? 0}</td>
+                    <td class="px-6 py-4 font-bold text-lg">${(u.risk_score ?? 0).toFixed(0)}</td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="flex justify-end gap-2">
+                            <a href="threats?upload=${u.id}" class="p-1 hover:text-primary"><span class="material-symbols-outlined text-lg">visibility</span></a>
+                            <button onclick="deleteLog(${u.id})" class="p-1 hover:text-rose-400"><span class="material-symbols-outlined text-lg">delete</span></button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        } catch(e) {}
+    }
+
+    async function deleteLog(id) {
+        if (!confirm('Permanently delete this ingestion data?')) return;
+        try {
+            await api('DELETE', `/logs/${id}`);
+            loadUploads();
+            showToast('Ingestion record deleted', 'info');
+        } catch(e) { showToast(e.message, 'error'); }
+    }
+
+    loadUploads();
+</script>
+</body>
+</html>

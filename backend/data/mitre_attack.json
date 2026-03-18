@@ -1,0 +1,49 @@
+[
+  {
+    "technique_id": "T1110",
+    "technique_name": "Brute Force",
+    "tactic": "Credential Access",
+    "sub_techniques": ["T1110.001 Password Guessing", "T1110.003 Password Spraying"],
+    "threat_keywords": ["brute_force", "failed_login", "authentication_failure"],
+    "mitigations": ["M1032 Multi-factor Authentication", "M1036 Account Use Policies"],
+    "detection_tips": "Monitor authentication logs for repeated failures from single IP",
+    "severity_weight": 0.85
+  },
+  {
+    "technique_id": "T1190",
+    "technique_name": "Exploit Public-Facing Application",
+    "tactic": "Initial Access",
+    "sub_techniques": ["Web Application Attacks"],
+    "threat_keywords": ["sql_injection", "web_attack", "xss"],
+    "mitigations": ["M1048 Application Isolation", "M1050 Exploit Protection"],
+    "detection_tips": "WAF logs, unusual HTTP status codes, query parameter anomalies",
+    "severity_weight": 0.95
+  },
+  {
+    "technique_id": "T1046",
+    "technique_name": "Network Service Discovery",
+    "tactic": "Discovery",
+    "threat_keywords": ["port_scan", "network_scan", "reconnaissance"],
+    "mitigations": ["M1030 Network Segmentation", "M1031 Network Intrusion Prevention"],
+    "detection_tips": "Detect rapid connection attempts to multiple ports",
+    "severity_weight": 0.60
+  },
+  {
+    "technique_id": "T1071",
+    "technique_name": "Application Layer Protocol",
+    "tactic": "Command and Control",
+    "threat_keywords": ["c2_beacon", "data_exfiltration", "unusual_traffic"],
+    "mitigations": ["M1031 Network Intrusion Prevention", "M1037 Filter Network Traffic"],
+    "detection_tips": "Beaconing patterns, unusual outbound ports, encrypted C2 channels",
+    "severity_weight": 0.90
+  },
+  {
+    "technique_id": "T1078",
+    "technique_name": "Valid Accounts",
+    "tactic": "Defense Evasion",
+    "threat_keywords": ["account_takeover", "privilege_escalation", "lateral_movement"],
+    "mitigations": ["M1026 Privileged Account Management", "M1032 Multi-factor Authentication"],
+    "detection_tips": "Unusual login times, locations, or access patterns for known accounts",
+    "severity_weight": 0.88
+  }
+]

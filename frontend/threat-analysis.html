@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | Threat Intelligence</title>
+<link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in">
+
+    <div class="page-header-row page-header">
+      <div>
+        <div class="page-title">Threat Intelligence</div>
+        <div class="page-subtitle">AI-detected threats sorted by risk and severity</div>
+      </div>
+      <div class="flex gap-10 flex-wrap">
+        <div class="search-box" style="min-width:220px">
+          <span>🔍</span>
+          <input type="text" id="threat-search" placeholder="Search threats..." oninput="filterThreats()">
+        </div>
+        <select class="form-select" id="sev-filter" onchange="filterThreats()" style="width:auto;padding:9px 14px">
+          <option value="">All Severities</option>
+          <option>critical</option><option>high</option><option>medium</option><option>low</option>
+        </select>
+        <button class="btn btn-primary btn-sm" onclick="loadThreats()">↺ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="grid grid-4 gap-16 mb24 stagger" id="threat-summary">
+      <div class="card"><div class="card-sub">Total Threats</div><div class="stat-value" id="ts-total" style="color:var(--cyan)">--</div></div>
+      <div class="card"><div class="card-sub">Critical</div><div class="stat-value" id="ts-critical" style="color:var(--red)">--</div></div>
+      <div class="card"><div class="card-sub">High Risk</div><div class="stat-value" id="ts-high" style="color:var(--orange)">--</div></div>
+      <div class="card"><div class="card-sub">Avg Confidence</div><div class="stat-value" id="ts-conf" style="color:var(--green)">--%</div></div>
+    </div>
+
+    <!-- Threats Table -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Detected Threats</div>
+        <span class="badge badge-medium" id="threat-count">— items</span>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Detected</th>
+              <th>Threat Type</th>
+              <th>Source IP</th>
+              <th>Severity</th>
+              <th>Confidence</th>
+              <th>Risk Score</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="threats-tbody">
+            <tr><td colspan="9" class="text-center text-muted text-xs" style="padding:40px">Loading threats...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay hidden" id="detail-modal">
+  <div class="modal" style="max-width:620px">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modal-title">Threat Details</div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('threat-analysis');
+  if (!requireAuth()) throw '';
+
+  let allThreats = [];
+
+  async function loadThreats() {
+    try {
+      const data = await api('GET', '/threats/?limit=200');
+      allThreats = data.threats || data || [];
+      renderThreats(allThreats);
+
+      // Summary
+      const crit = allThreats.filter(t => t.severity === 'critical').length;
+      const high = allThreats.filter(t => t.severity === 'high').length;
+      const avgConf = allThreats.length ? (allThreats.reduce((a,t) => a + (t.confidence||0), 0) / allThreats.length * 100).toFixed(0) : 0;
+      document.getElementById('ts-total').textContent    = allThreats.length;
+      document.getElementById('ts-critical').textContent = crit;
+      document.getElementById('ts-high').textContent     = high;
+      document.getElementById('ts-conf').textContent     = avgConf + '%';
+    } catch(e) {
+      document.getElementById('threats-tbody').innerHTML =
+        '<tr><td colspan="9" class="text-center text-muted text-xs" style="padding:40px">Error loading threats. Is the backend running?</td></tr>';
+    }
+  }
+
+  function renderThreats(list) {
+    document.getElementById('threat-count').textContent = list.length + ' items';
+    if (!list.length) {
+      document.getElementById('threats-tbody').innerHTML =
+        '<tr><td colspan="9" class="text-center text-muted text-xs" style="padding:40px">No threats found. Upload logs to start analysis.</td></tr>';
+      return;
+    }
+    document.getElementById('threats-tbody').innerHTML = list.map((t, i) => `
+      <tr style="cursor:pointer" onclick="openDetail(${t.id||i})">
+        <td class="mono text-xs text-disabled">${i+1}</td>
+        <td class="mono text-xs text-disabled">${relTime(t.detected_at)}</td>
+        <td class="font-bold">${threatIcon(t.threat_type)} ${(t.threat_type||'').replace(/_/g,' ').toUpperCase()}</td>
+        <td class="mono text-xs text-cyan">${t.source_ip || '--'}</td>
+        <td>${severityBadge(t.severity)}</td>
+        <td class="font-bold text-xs">${((t.confidence||0)*100).toFixed(1)}%</td>
+        <td style="color:${riskColor(t.risk_score||0)}" class="font-bold">${(t.risk_score||0).toFixed(1)}</td>
+        <td><span class="badge ${t.is_false_positive?'badge-low':'badge-medium'}">${t.is_false_positive?'FALSE POS':'ACTIVE'}</span></td>
+        <td><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openDetail(${t.id||i})">Details</button></td>
+      </tr>`).join('');
+  }
+
+  function filterThreats() {
+    const q = document.getElementById('threat-search').value.toLowerCase();
+    const sev = document.getElementById('sev-filter').value;
+    renderThreats(allThreats.filter(t =>
+      (!q || JSON.stringify(t).toLowerCase().includes(q)) &&
+      (!sev || t.severity === sev)
+    ));
+  }
+
+  async function openDetail(id) {
+    try {
+      const t = allThreats.find(x => x.id === id) || allThreats[id];
+      if (!t) return;
+      document.getElementById('modal-title').textContent = `${threatIcon(t.threat_type)} ${(t.threat_type||'').replace(/_/g,' ').toUpperCase()}`;
+      document.getElementById('modal-sub').textContent = `Detected ${relTime(t.detected_at)} · ${t.source_ip || 'Unknown IP'}`;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="grid grid-2 gap-16 mb16">
+          <div class="ai-insight"><div class="ai-insight-label">Severity</div><div class="ai-insight-text">${severityBadge(t.severity)}</div></div>
+          <div class="ai-insight"><div class="ai-insight-label">Confidence</div><div class="ai-insight-text font-bold text-cyan">${((t.confidence||0)*100).toFixed(2)}%</div></div>
+        </div>
+        <div class="ai-insight mb16"><div class="ai-insight-label">AI Explanation</div><div class="ai-insight-text">${t.explanation || 'No explanation available.'}</div></div>
+        ${t.mitre_techniques?.length ? `<div class="ai-insight mb16"><div class="ai-insight-label">MITRE ATT&amp;CK</div><div class="flex flex-wrap gap-6 mt8">${t.mitre_techniques.map(m=>`<span class="badge badge-purple">${m}</span>`).join('')}</div></div>` : ''}
+        <div id="shap-container"></div>`;
+      if (t.shap_values) renderShap(t.shap_values, document.getElementById('shap-container'));
+      document.getElementById('detail-modal').classList.remove('hidden');
+    } catch(e) {}
+  }
+
+  function closeModal() { document.getElementById('detail-modal').classList.add('hidden'); }
+
+  loadThreats();
+</script>
+</body>
+</html>

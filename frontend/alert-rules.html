@@ -1,0 +1,176 @@
+<!-- frontend/alert-rules.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberAI Shield — Alert Rules</title>
+    <link href="css/main.css" rel="stylesheet"/>
+</head>
+<body class="bg-background-dark font-display text-slate-100 overflow-x-hidden">
+<div id="alerts-content" class="space-y-8">
+    <div class="flex justify-between items-end mb-8">
+        <div>
+            <h2 class="text-3xl font-bold text-white tracking-tight text-gradient">Alert Rules Engine</h2>
+            <p class="text-slate-400 text-sm">Automated threat detection triggers</p>
+        </div>
+        <button class="cyber-btn-outline px-4 py-2 text-xs font-bold" onclick="loadRules()">REFRESH RULES</button>
+    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Rule Name</th>
+                                    <th>Condition</th>
+                                    <th>Triggered</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rules-tbody">
+                                <!-- Rules here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card" style="padding:24px">
+                    <h4>Create Rule</h4>
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-top:20px">
+                        <input id="rule-name" placeholder="Rule Name" style="padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                        <select id="rule-field" onchange="updateValueInput()" style="padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                            <option value="severity">Field: Severity</option>
+                            <option value="confidence">Field: Confidence</option>
+                            <option value="threat_type">Field: Threat Type</option>
+                        </select>
+                        <select id="rule-op" style="padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                            <option value="eq">Equals</option>
+                            <option value="gte">Greater Than (>=)</option>
+                            <option value="contains">Contains</option>
+                        </select>
+                        <div id="value-container">
+                            <!-- Injected by updateValueInput -->
+                        </div>
+                        <select id="rule-action" onchange="toggleWebhook()" style="padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                            <option value="dashboard">Action: Dashboard Only</option>
+                            <option value="webhook">Action: Webhook Portal</option>
+                        </select>
+                        <input id="rule-webhook" placeholder="Webhook URL" style="display:none;padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                        <button class="btn btn-primary" style="margin-top:8px" onclick="createRule()">➕ Create Rule</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top:24px;padding:24px">
+                <h4>Recent Triggers</h4>
+                <div class="table-container" style="margin-top:16px">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Rule</th>
+                                <th>Threat Type</th>
+                                <th>Severity</th>
+                                <th>IP</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody">
+                            <!-- History here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script>
+    buildLayout('alerts');
+    if(!requireAuth()) throw '';
+
+        function updateValueInput() {
+            const field = document.getElementById("rule-field").value;
+            const container = document.getElementById("value-container");
+            if (field === "severity") {
+                container.innerHTML = `<select id="rule-value" style="width:100%;padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                    <option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+                </select>`;
+            } else if (field === "threat_type") {
+                container.innerHTML = `<select id="rule-value" style="width:100%;padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">
+                    <option value="brute_force">Brute Force</option><option value="sql_injection">SQL Injection</option><option value="c2_beacon">C2 Beacon</option><option value="port_scan">Port Scan</option><option value="ddos">DDoS</option><option value="anomaly">Anomaly</option>
+                </select>`;
+            } else {
+                container.innerHTML = `<input id="rule-value" type="number" step="0.1" value="0.9" style="width:100%;padding:10px;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;color:white">`;
+            }
+        }
+        function toggleWebhook() {
+            document.getElementById("rule-webhook").style.display = document.getElementById("rule-action").value === "webhook" ? "block" : "none";
+        }
+
+        async function loadRules() {
+            try {
+                const rules = await AlertRulesAPI.list();
+                const tbody = document.getElementById("rules-tbody");
+                tbody.innerHTML = rules.map(r => `
+                    <tr>
+                        <td><b>${r.name}</b></td>
+                        <td style="font-family:monospace;font-size:11px">${r.condition_parsed.field} ${r.condition_parsed.op} ${r.condition_parsed.value}</td>
+                        <td><span class="badge badge-low">${r.triggered_count}</span></td>
+                        <td>
+                            <label class="switch">
+                                <input type="checkbox" ${r.is_active ? 'checked' : ''} onclick="toggleRule(${r.id}, ${r.is_active})">
+                                <span class="slider round"></span>
+                            </label>
+                        </td>
+                        <td><button class="btn btn-outline btn-sm" onclick="deleteRule(${r.id})">🗑</button></td>
+                    </tr>
+                `).join("");
+            } catch (e) {}
+        }
+
+        async function createRule() {
+            try {
+                const body = {
+                    name: document.getElementById("rule-name").value,
+                    condition: { field: document.getElementById("rule-field").value, op: document.getElementById("rule-op").value, value: document.getElementById("rule-value").value },
+                    action: document.getElementById("rule-action").value,
+                    webhook_url: document.getElementById("rule-webhook").value || null
+                };
+                await AlertRulesAPI.create(body);
+                loadRules();
+            } catch (e) { showToast("Create failed", "error"); }
+        }
+
+        async function deleteRule(id) {
+            if (confirm("Delete rule?")) {
+                await AlertRulesAPI.delete(id);
+                loadRules();
+            }
+        }
+
+        async function toggleRule(id, current) {
+            await AlertRulesAPI.update(id, { is_active: !current });
+            loadRules();
+        }
+
+        async function loadHistory() {
+            try {
+                const history = await AlertRulesAPI.history();
+                const tbody = document.getElementById("history-tbody");
+                tbody.innerHTML = history.map(h => `
+                    <tr>
+                        <td>${h.rule_name}</td>
+                        <td>${h.snapshot.threat_type}</td>
+                        <td><span class="badge ${severityClass(h.snapshot.severity)}">${h.snapshot.severity}</span></td>
+                        <td style="font-family:monospace">${h.snapshot.source_ip}</td>
+                        <td style="font-size:11px;color:var(--text-muted)">${new Date(h.triggered_at).toLocaleString()}</td>
+                    </tr>
+                 `).join("");
+            } catch (e) {}
+        }
+
+        updateValueInput();
+        loadRules();
+        loadHistory();
+    </script>
+</body>
+</html>

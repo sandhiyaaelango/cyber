@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | Alerts Center</title>
+<link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in">
+
+    <div class="page-header-row page-header">
+      <div>
+        <div class="page-title">Alerts Center</div>
+        <div class="page-subtitle">Automated rule-based threat detection triggers</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Create Rule</button>
+    </div>
+
+    <div class="grid grid-2 gap-16 mb24">
+
+      <!-- Rules Table -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Active Rules</div>
+          <button class="btn btn-ghost btn-sm" onclick="loadRules()">↺ Refresh</button>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr><th>Rule</th><th>Condition</th><th>Triggered</th><th>On/Off</th><th></th></tr>
+            </thead>
+            <tbody id="rules-tbody">
+              <tr><td colspan="5" class="text-center text-muted" style="padding:32px">Loading rules...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Create Rule -->
+      <div class="card">
+        <div class="card-header"><div class="card-title">Create Alert Rule</div></div>
+        <div class="flex flex-col gap-12">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Rule Name</label>
+            <input id="rule-name" class="form-input" placeholder="e.g. Critical IP Block Rule">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Field</label>
+            <select id="rule-field" class="form-select" onchange="updateValueInput()">
+              <option value="severity">Severity</option>
+              <option value="confidence">Confidence</option>
+              <option value="threat_type">Threat Type</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Operator</label>
+            <select id="rule-op" class="form-select">
+              <option value="eq">Equals</option>
+              <option value="gte">Greater Than (≥)</option>
+              <option value="contains">Contains</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Value</label>
+            <div id="value-container"></div>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Action</label>
+            <select id="rule-action" class="form-select" onchange="toggleWebhook()">
+              <option value="dashboard">Dashboard Only</option>
+              <option value="webhook">Webhook</option>
+            </select>
+          </div>
+          <input id="rule-webhook" class="form-input hidden" placeholder="https://hooks.example.com/...">
+          <button class="btn btn-primary btn-block" onclick="createRule()">+ Create Rule</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trigger History -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Recent Triggers</div>
+        <span class="badge badge-medium" id="trig-count">-- triggers</span>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Rule</th><th>Threat Type</th><th>Severity</th><th>IP</th><th>Triggered</th></tr></thead>
+          <tbody id="history-tbody">
+            <tr><td colspan="5" class="text-center text-muted" style="padding:32px">No trigger history</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('alerts');
+  if (!requireAuth()) throw '';
+
+  updateValueInput();
+  loadRules();
+  loadHistory();
+
+  function updateValueInput() {
+    const field = document.getElementById('rule-field').value;
+    const c = document.getElementById('value-container');
+    if (field === 'severity') {
+      c.innerHTML = `<select id="rule-value" class="form-select"><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>`;
+    } else if (field === 'threat_type') {
+      c.innerHTML = `<select id="rule-value" class="form-select"><option value="brute_force">Brute Force</option><option value="sql_injection">SQL Injection</option><option value="c2_beacon">C2 Beacon</option><option value="port_scan">Port Scan</option><option value="ddos">DDoS</option></select>`;
+    } else {
+      c.innerHTML = `<input id="rule-value" type="number" step="0.1" value="0.9" class="form-input">`;
+    }
+  }
+
+  function toggleWebhook() {
+    const wh = document.getElementById('rule-webhook');
+    wh.classList.toggle('hidden', document.getElementById('rule-action').value !== 'webhook');
+  }
+
+  async function loadRules() {
+    try {
+      const rules = await api('GET', '/alert-rules/');
+      document.getElementById('rules-tbody').innerHTML = (rules||[]).length ? (rules||[]).map(r => `
+        <tr>
+          <td class="font-bold">${r.name}</td>
+          <td class="mono text-xs">${r.condition_parsed?.field} ${r.condition_parsed?.op} ${r.condition_parsed?.value}</td>
+          <td class="text-cyan font-bold">${r.triggered_count||0}</td>
+          <td><label class="switch"><input type="checkbox" ${r.is_active?'checked':''} onclick="toggleRule(${r.id},${r.is_active})"><span class="slider round"></span></label></td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteRule(${r.id})">🗑</button></td>
+        </tr>`).join('') :
+        '<tr><td colspan="5" class="text-center text-muted" style="padding:24px">No rules yet. Create your first rule →</td></tr>';
+    } catch(e) {}
+  }
+
+  async function createRule() {
+    try {
+      await api('POST', '/alert-rules/', {
+        name: document.getElementById('rule-name').value,
+        condition: { field: document.getElementById('rule-field').value, op: document.getElementById('rule-op').value, value: document.getElementById('rule-value').value },
+        action: document.getElementById('rule-action').value,
+        webhook_url: document.getElementById('rule-webhook').value || null
+      });
+      toast('Rule created', 'success');
+      loadRules();
+    } catch(e) { toast('Create failed: ' + e.message, 'error'); }
+  }
+
+  async function deleteRule(id) {
+    if (!confirm('Delete this rule?')) return;
+    await api('DELETE', `/alert-rules/${id}`);
+    toast('Rule deleted', 'info');
+    loadRules();
+  }
+
+  async function toggleRule(id, current) {
+    await api('PATCH', `/alert-rules/${id}`, { is_active: !current });
+    loadRules();
+  }
+
+  async function loadHistory() {
+    try {
+      const history = await api('GET', '/alert-rules/history');
+      document.getElementById('trig-count').textContent = (history||[]).length + ' triggers';
+      document.getElementById('history-tbody').innerHTML = (history||[]).length ? (history||[]).map(h => `
+        <tr>
+          <td class="font-bold">${h.rule_name}</td>
+          <td class="mono text-xs">${h.snapshot?.threat_type||'--'}</td>
+          <td>${severityBadge(h.snapshot?.severity)}</td>
+          <td class="mono text-xs text-cyan">${h.snapshot?.source_ip||'--'}</td>
+          <td class="mono text-xs text-disabled">${relTime(h.triggered_at)}</td>
+        </tr>`).join('') :
+        '<tr><td colspan="5" class="text-center text-muted" style="padding:24px">No triggers recorded</td></tr>';
+    } catch(e) {}
+  }
+</script>
+</body>
+</html>

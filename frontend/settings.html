@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | Settings</title>
+<link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in">
+
+    <div class="page-header-row page-header">
+      <div>
+        <div class="page-title">Settings</div>
+        <div class="page-subtitle">Configure your SOC platform, profile, and integrations</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2 gap-24">
+      <!-- Profile -->
+      <div class="card">
+        <div class="card-header"><div class="card-title">Profile</div></div>
+        <div class="flex items-center gap-16 mb20" style="background:var(--card2);padding:16px;border-radius:var(--radius)">
+          <div class="su-avatar" id="profile-avatar" style="width:54px;height:54px;font-size:18px">AS</div>
+          <div>
+            <div id="profile-name" class="font-bold" style="font-size:16px">Loading...</div>
+            <div id="profile-email" class="text-muted text-xs mt4"></div>
+            <div id="profile-role" class="badge badge-medium" style="margin-top:6px">analyst</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Display Name</label>
+          <input id="s-name" class="form-input" placeholder="Your name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input id="s-email" class="form-input" type="email" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Current Password</label>
+          <input id="s-oldpwd" class="form-input" type="password" placeholder="Current password">
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">New Password</label>
+            <input id="s-pwd" class="form-input" type="password" placeholder="New password">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Confirm Password</label>
+            <input id="s-pwd2" class="form-input" type="password" placeholder="Confirm">
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block mt16" onclick="saveProfile()">Save Profile</button>
+      </div>
+
+      <!-- System Config -->
+      <div class="flex flex-col gap-16">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Platform</div></div>
+          <div class="settings-row">
+            <div class="settings-row-icon">🧠</div>
+            <div class="settings-row-info">
+              <div class="settings-row-name">AI Model</div>
+              <div class="settings-row-desc">Threat detection AI engine</div>
+            </div>
+            <div class="settings-row-value">IsolationForest v2</div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-icon">🗄️</div>
+            <div class="settings-row-info">
+              <div class="settings-row-name">Database</div>
+              <div class="settings-row-desc">Local SQLite storage</div>
+            </div>
+            <div class="settings-row-value">cyberai.db</div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-icon">📡</div>
+            <div class="settings-row-info">
+              <div class="settings-row-name">API Version</div>
+              <div class="settings-row-desc">Backend REST API</div>
+            </div>
+            <div class="settings-row-value" id="api-ver">v2.4.0</div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-icon">🔄</div>
+            <div class="settings-row-info">
+              <div class="settings-row-name">Auto Refresh</div>
+              <div class="settings-row-desc">Dashboard auto-update interval</div>
+            </div>
+            <div class="settings-row-value">15s</div>
+          </div>
+        </div>
+
+        <div class="danger-zone">
+          <div class="danger-title">⚠️ Danger Zone</div>
+          <div class="danger-desc">These actions are irreversible. Be careful.</div>
+          <div class="flex flex-col gap-10">
+            <button class="btn btn-danger" onclick="if(confirm('Clear all threat data?')) clearThreats()">Clear All Threats</button>
+            <button class="btn btn-danger" onclick="handleLogout()">⎋ Logout Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('settings');
+  if (!requireAuth()) throw '';
+
+  const user = Auth.getUser() || {};
+  const initials = (user.name||'??').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('profile-avatar').textContent = initials;
+  document.getElementById('profile-name').textContent  = user.name || 'Unknown';
+  document.getElementById('profile-email').textContent = user.email || '';
+  document.getElementById('profile-role').textContent  = user.role || 'analyst';
+  document.getElementById('s-name').value  = user.name || '';
+  document.getElementById('s-email').value = user.email || '';
+
+  async function saveProfile() {
+    const body = {};
+    const name = document.getElementById('s-name').value.trim();
+    const email = document.getElementById('s-email').value.trim();
+    const oldpwd = document.getElementById('s-oldpwd').value;
+    const newpwd = document.getElementById('s-pwd').value;
+    const conf  = document.getElementById('s-pwd2').value;
+    if (name)  body.name = name;
+    if (email) body.email = email;
+    if (newpwd) {
+      if (newpwd !== conf) return toast('Passwords do not match', 'error');
+      body.current_password = oldpwd;
+      body.new_password = newpwd;
+    }
+    try {
+      const res = await api('PATCH', '/auth/me', body);
+      Auth.save({ ...Auth.getUser(), ...res, access_token: Auth.getAccess(), refresh_token: Auth.getRefresh() });
+      toast('Profile updated', 'success');
+    } catch(e) { toast('Error: ' + e.message, 'error'); }
+  }
+
+  async function clearThreats() {
+    try {
+      await api('DELETE', '/threats/all');
+      toast('All threats cleared', 'info');
+    } catch(e) { toast('Error: ' + e.message, 'error'); }
+  }
+</script>
+</body>
+</html>

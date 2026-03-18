@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | Upload Logs</title>
+<link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in">
+
+    <div class="page-header-row page-header">
+      <div>
+        <div class="page-title">Log Ingestion</div>
+        <div class="page-subtitle">Upload raw log data for AI-driven threat analysis</div>
+      </div>
+      <div class="flex gap-10">
+        <button class="btn btn-ghost btn-sm" id="btn-type-generic" onclick="selectType(this,'generic')" style="border-color:var(--cyan);color:var(--cyan)">Generic</button>
+        <button class="btn btn-ghost btn-sm" id="btn-type-auth"    onclick="selectType(this,'auth')">Auth</button>
+        <button class="btn btn-ghost btn-sm" id="btn-type-firewall" onclick="selectType(this,'firewall')">Firewall</button>
+        <button class="btn btn-ghost btn-sm" id="btn-type-web"     onclick="selectType(this,'web')">Web</button>
+      </div>
+    </div>
+
+    <div class="grid grid-2 gap-24">
+      <!-- Drop Zone -->
+      <div>
+        <div class="upload-zone" id="drop-zone"
+          onclick="document.getElementById('file-input').click()"
+          ondragover="ev.preventDefault();this.classList.add('drag-over')"
+          ondragleave="this.classList.remove('drag-over')"
+          ondrop="ev.preventDefault();this.classList.remove('drag-over');handleFiles(ev.dataTransfer.files)">
+          <div class="upload-icon">📁</div>
+          <div class="upload-title">Drop files here or click to browse</div>
+          <div class="upload-sub" style="margin-top:8px">Supports .log, .txt, .csv, .json · Max 50 MB per file</div>
+          <div class="flex justify-center gap-24 mt16">
+            <div class="flex items-center gap-6 text-xs text-disabled"><span>🔒</span> Encrypted</div>
+            <div class="flex items-center gap-6 text-xs text-disabled"><span>🧠</span> AI Analyzed</div>
+            <div class="flex items-center gap-6 text-xs text-disabled"><span>⚡</span> Real-time</div>
+          </div>
+        </div>
+        <input type="file" id="file-input" multiple accept=".log,.txt,.csv,.json" class="hidden"
+               onchange="handleFiles(this.files)">
+
+        <!-- Upload Queue -->
+        <div id="upload-queue" class="mt16 flex flex-col gap-10"></div>
+
+        <!-- Paste logs -->
+        <div class="card mt16">
+          <div class="card-header"><div class="card-title">Paste Raw Logs</div></div>
+          <textarea id="raw-log" class="form-input" rows="5" style="resize:vertical" placeholder="Paste log lines here..."></textarea>
+          <button class="btn btn-primary btn-block mt12" onclick="submitRawLogs()">Analyze Pasted Logs</button>
+        </div>
+      </div>
+
+      <!-- Recent Uploads -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recent Uploads</div>
+          <button class="btn btn-ghost btn-sm" onclick="loadUploads()">↺</button>
+        </div>
+        <div id="upload-list" class="flex flex-col gap-10">
+          <div class="text-muted text-xs text-center" style="padding:24px">Loading uploads...</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('upload-logs');
+  if (!requireAuth()) throw '';
+
+  let selectedType = 'generic';
+
+  function selectType(btn, type) {
+    selectedType = type;
+    document.querySelectorAll('[id^="btn-type"]').forEach(b => {
+      b.style.borderColor = ''; b.style.color = '';
+    });
+    btn.style.borderColor = 'var(--cyan)';
+    btn.style.color = 'var(--cyan)';
+  }
+
+  function handleFiles(files) {
+    [...files].forEach(file => uploadFile(file));
+  }
+
+  async function uploadFile(file) {
+    const id = '_' + Math.random().toString(36).slice(2);
+    const q = document.getElementById('upload-queue');
+    q.insertAdjacentHTML('beforeend', `
+      <div id="item-${id}" style="background:var(--card2);border:1px solid var(--border);border-left:3px solid var(--cyan);border-radius:10px;padding:12px 16px">
+        <div class="flex justify-between mb8"><span class="mono text-xs text-cyan">${file.name}</span><span class="mono text-xs text-disabled">${fmtBytes(file.size)}</span></div>
+        <div class="progress-track" id="prog-${id}"><div class="progress-fill" id="fill-${id}" style="width:5%"></div></div>
+        <div class="text-xs text-muted mt8" id="status-${id}">Uploading...</div>
+      </div>`);
+
+    const form = new FormData();
+    form.append('file', file);
+    form.append('log_type', selectedType);
+    try {
+      document.getElementById('fill-' + id).style.width = '40%';
+      const result = await api('POST', '/logs/upload', form, true);
+      document.getElementById('fill-' + id).style.width = '100%';
+      document.getElementById('fill-' + id).classList.add('green');
+      document.getElementById('status-' + id).innerHTML = `<span class="text-green">✅ Analyzed — ${result.threats_detected || 0} threats found</span>`;
+      loadUploads();
+    } catch(e) {
+      document.getElementById('fill-' + id).classList.add('red');
+      document.getElementById('fill-' + id).style.width = '100%';
+      document.getElementById('status-' + id).innerHTML = `<span class="text-red">❌ ${e.message}</span>`;
+    }
+  }
+
+  async function submitRawLogs() {
+    const text = document.getElementById('raw-log').value.trim();
+    if (!text) return toast('Paste some log data first', 'warning');
+    try {
+      const blob = new Blob([text], { type: 'text/plain' });
+      const file = new File([blob], 'pasted-logs.txt');
+      handleFiles([file]);
+      document.getElementById('raw-log').value = '';
+    } catch(e) { toast(e.message, 'error'); }
+  }
+
+  async function loadUploads() {
+    try {
+      const data = await api('GET', '/logs/?limit=20');
+      const logs = data.logs || data || [];
+      document.getElementById('upload-list').innerHTML = logs.length ? logs.map(l => `
+        <div style="background:var(--card2);border:1px solid var(--border);border-left:3px solid ${l.threats_detected>0?'var(--red)':'var(--green)'};border-radius:10px;padding:12px 16px">
+          <div class="flex justify-between mb4">
+            <span class="mono text-xs text-cyan">${l.filename||'log-'+l.id}</span>
+            <span class="mono text-xs text-disabled">${relTime(l.uploaded_at)}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-xs text-muted">${fmtBytes(l.file_size||0)} · ${l.log_type||'generic'}</span>
+            <span class="badge ${l.threats_detected>0?'badge-critical':'badge-low'}">${l.threats_detected||0} threats</span>
+          </div>
+        </div>`).join('') :
+        '<div class="text-muted text-xs text-center" style="padding:24px">No uploads yet</div>';
+    } catch(e) {
+      document.getElementById('upload-list').innerHTML = '<div class="text-muted text-xs text-center" style="padding:24px">Error loading uploads</div>';
+    }
+  }
+
+  loadUploads();
+</script>
+</body>
+</html>

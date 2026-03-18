@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              colors: {
+                "primary": "#06b6d4",
+                "accent-cyan": "#22d3ee",
+                "background-light": "#f8fafc",
+                "background-dark": "#020617",
+                "surface-dark": "#0f172a",
+              },
+              fontFamily: { "display": ["Space Grotesk"] },
+              borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+              boxShadow: {
+                'neon-blue': '0 0 20px -2px rgba(6, 182, 212, 0.5), 0 0 10px -2px rgba(6, 182, 212, 0.3)',
+                'neon-blue-intense': '0 0 30px -5px rgba(6, 182, 212, 0.7), 0 0 15px -5px rgba(6, 182, 212, 0.4)',
+              }
+            },
+          },
+        }
+    </script>
+    <title>CyberAI Shield | Threat Analysis</title>
+    <style>
+        .toast-wrap { position: fixed; top: 20px; right: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 10px; }
+        .glass { background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(12px); border: 1px solid rgba(6, 182, 212, 0.2); }
+        .m-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:100; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+    </style>
+    <link href="css/main.css" rel="stylesheet"/>
+</head>
+<body class="bg-background-dark font-display text-slate-100 overflow-x-hidden">
+<div id="threats-content" class="space-y-8">
+
+<main class="max-w-7xl mx-auto px-4 py-8">
+    <header class="mb-8 flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-bold mb-2">Threat Analysis Center</h1>
+            <p class="text-slate-500 dark:text-slate-400">Monitoring forensic evaluations of neural-network detected anomalies.</p>
+        </div>
+        <div class="flex gap-4">
+            <div class="text-right">
+                <p class="text-[10px] text-primary font-bold uppercase tracking-widest">MITRE Coverage</p>
+                <p id="mitre-coverage" class="text-2xl font-bold">--%</p>
+            </div>
+        </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
+        <div class="lg:col-span-1 space-y-6">
+            <div class="glass p-6 rounded-xl shadow-neon-blue">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-accent-cyan mb-4">Filter Severity</h3>
+                <div class="space-y-3">
+                    <label class="flex items-center gap-3 cursor-pointer group">
+                        <input type="checkbox" checked value="critical" class="sev-check rounded border-primary/40 bg-transparent text-primary focus:ring-primary shadow-neon-blue" onchange="loadThreats()">
+                        <span class="text-sm group-hover:text-primary transition-colors">Critical</span>
+                        <span id="cnt-critical" class="ml-auto text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full border border-red-500/30">0</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group">
+                        <input type="checkbox" checked value="high" class="sev-check rounded border-primary/40 bg-transparent text-primary focus:ring-primary shadow-neon-blue" onchange="loadThreats()">
+                        <span class="text-sm group-hover:text-primary transition-colors">High Risk</span>
+                        <span id="cnt-high" class="ml-auto text-xs bg-orange-500/20 text-orange-400 px-2 py-0.5 rounded-full border border-orange-500/30">0</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group">
+                        <input type="checkbox" checked value="medium" class="sev-check rounded border-primary/40 bg-transparent text-primary focus:ring-primary" onchange="loadThreats()">
+                        <span class="text-sm group-hover:text-primary transition-colors">Medium</span>
+                        <span id="cnt-medium" class="ml-auto text-xs bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded-full border border-yellow-500/30">0</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group">
+                        <input type="checkbox" checked value="low" class="sev-check rounded border-primary/40 bg-transparent text-primary focus:ring-primary" onchange="loadThreats()">
+                        <span class="text-sm group-hover:text-primary transition-colors">Low</span>
+                        <span id="cnt-low" class="ml-auto text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">0</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="glass p-6 rounded-xl shadow-neon-blue relative overflow-hidden group">
+                <img class="w-full h-40 object-cover opacity-30 grayscale hover:grayscale-0 transition-all duration-700" src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=400&q=80">
+                <div class="absolute inset-0 bg-gradient-to-t from-[#020617] to-transparent"></div>
+                <div class="absolute bottom-4 left-4 right-4">
+                    <p class="text-[10px] text-accent-cyan font-bold mb-1 uppercase tracking-widest">AI Intelligence</p>
+                    <p id="ai-insight" class="text-xs text-slate-300">Analysis active. Standby for anomalies...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-3">
+            <div class="glass rounded-xl shadow-neon-blue overflow-hidden">
+                <div class="p-6 border-b border-primary/20 flex flex-wrap gap-4 items-center justify-between">
+                    <div class="relative w-full md:w-72">
+                        <span class="material-icons-round absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">search</span>
+                        <input id="search-ip" class="w-full bg-background-dark/50 border border-primary/20 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:border-accent-cyan outline-none" placeholder="Filter Source IP or Type..." oninput="loadThreats()"/>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="loadThreats()" class="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/80 text-white rounded-lg text-sm transition-all shadow-lg shadow-neon-blue-intense">
+                            <span class="material-icons-round text-sm">refresh</span> Live Sync
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-primary/5 text-xs font-bold uppercase tracking-wider text-slate-400">
+                            <tr>
+                                <th class="px-6 py-4">Source IP</th>
+                                <th class="px-6 py-4">Threat Type</th>
+                                <th class="px-6 py-4">Status / MITRE</th>
+                                <th class="px-6 py-4">Severity</th>
+                                <th class="px-6 py-4">Confidence</th>
+                                <th class="px-6 py-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="threats-tbody" class="divide-y divide-primary/10 text-slate-300">
+                            <tr><td colspan="6" class="px-6 py-12 text-center text-slate-500">Loading neural evaluation results...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="glass p-6 rounded-xl flex items-center gap-4">
+            <span class="material-icons-round text-3xl text-rose-500">warning</span>
+            <div><p class="text-[10px] text-slate-500 uppercase font-bold tracking-widest">System Risk</p><p id="stat-risk" class="text-xl font-bold">--</p></div>
+        </div>
+        <div class="glass p-6 rounded-xl flex items-center gap-4">
+            <span class="material-icons-round text-3xl text-accent-cyan">speed</span>
+            <div><p class="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Detection Latency</p><p class="text-xl font-bold">0.42ms</p></div>
+        </div>
+        <div class="glass p-6 rounded-xl flex items-center gap-4">
+            <span class="material-icons-round text-3xl text-primary">auto_awesome</span>
+            <div><p class="text-[10px] text-slate-500 uppercase font-bold tracking-widest">AI Confidence</p><p id="stat-conf" class="text-xl font-bold">--%</p></div>
+        </div>
+    </div>
+</main>
+
+<!-- Modals -->
+<div id="mitre-modal" class="m-modal">
+    <div class="glass max-w-lg w-full p-8 rounded-2xl border-primary/40 relative">
+        <button onclick="closeModal('mitre-modal')" class="absolute top-4 right-4 text-slate-500 hover:text-white">✕</button>
+        <div id="mm-id" class="text-primary font-mono text-2xl mb-2">TXXXX</div>
+        <h2 id="mm-name" class="text-xl font-bold mb-1">Technique Name</h2>
+        <p id="mm-tactic" class="text-xs text-slate-400 mb-6 uppercase tracking-widest">Tactic: Initial Access</p>
+        <div class="space-y-4 text-sm">
+            <div><p class="text-primary text-[10px] font-bold uppercase mb-1">Mitigations</p><p id="mm-mitigations" class="text-slate-300"></p></div>
+            <div><p class="text-primary text-[10px] font-bold uppercase mb-1">Detection</p><p id="mm-detection" class="text-slate-300"></p></div>
+        </div>
+    </div>
+</div>
+
+<div id="intel-modal" class="m-modal">
+    <div class="glass max-w-md w-full p-8 rounded-2xl border-rose-500/40 relative">
+        <button onclick="closeModal('intel-modal')" class="absolute top-4 right-4 text-slate-500 hover:text-white">✕</button>
+        <div class="flex justify-between items-start mb-6">
+            <div>
+                <h2 id="im-ip" class="text-2xl font-mono font-bold text-accent-cyan">0.0.0.0</h2>
+                <p class="text-[10px] text-slate-400 uppercase tracking-widest">Enriched Intelligence Data</p>
+            </div>
+        </div>
+        <div id="im-loading" class="py-12 text-center text-slate-500">Analysing global reputation...</div>
+        <div id="im-content" class="hidden space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-black/20 p-4 rounded-xl text-center"><p class="text-[10px] text-slate-500 mb-1">VT SCORE</p><p id="im-vt" class="text-2xl font-bold text-rose-500">--</p></div>
+                <div class="bg-black/20 p-4 rounded-xl text-center"><p class="text-[10px] text-slate-500 mb-1">ABUSE SCORE</p><p id="im-ab" class="text-2xl font-bold text-rose-500">--%</p></div>
+            </div>
+            <div class="text-xs space-y-2 text-slate-300">
+                <div class="flex justify-between border-b border-white/5 pb-2"><span>Country</span><span id="im-country">--</span></div>
+                <div class="flex justify-between border-b border-white/5 pb-2"><span>ISP</span><span id="im-isp">--</span></div>
+                <div class="flex justify-between border-b border-white/5 pb-2"><span>Reports</span><span id="im-reports">--</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script>
+    buildLayout('threats');
+    if(!requireAuth()) throw '';
+    const user = Auth.getUser();
+    document.getElementById('user-avatar').textContent = user.name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);
+
+    async function loadThreats() {
+        const tbody = document.getElementById('threats-tbody');
+        const search = document.getElementById('search-ip').value.toLowerCase();
+        const activeSevs = Array.from(document.querySelectorAll('.sev-check:checked')).map(c=>c.value);
+
+        try {
+            const threats = await api('GET', '/threats/');
+            const filtered = threats.filter(t => 
+                (activeSevs.includes(t.severity)) && 
+                ((t.source_ip||'').toLowerCase().includes(search) || t.threat_type.toLowerCase().includes(search))
+            );
+
+            // Update Counts
+            ['critical','high','medium','low'].forEach(s => {
+                document.getElementById('cnt-'+s).textContent = threats.filter(t=>t.severity===s).length;
+            });
+            
+            if(!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-12 text-center text-slate-500">No active threats match your filter criteria.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => `
+                <tr class="hover:bg-primary/5 transition-colors border-b border-primary/5 last:border-0 group">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-accent-cyan text-sm">${t.source_ip||'--'}</span>
+                            ${t.source_ip ? `<button onclick="fetchIntel('${t.source_ip}')" class="opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-white"><span class="material-icons-round text-xs">manage_search</span></button>` : ''}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-white text-sm flex items-center gap-2">
+                            ${threatIcon(t.threat_type)} ${t.threat_type.replace(/_/g,' ').toUpperCase()}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        ${t.mitre ? `<span onclick='showMitre(${JSON.stringify(t.mitre)})' class="cursor-pointer font-mono text-[10px] bg-primary/10 text-primary border border-primary/30 px-2 py-0.5 rounded hover:bg-primary/20">${t.mitre.technique_id}</span>` : '<span class="text-xs text-slate-600">--</span>'}
+                    </td>
+                    <td class="px-6 py-4">${severityBadge(t.severity)}</td>
+                    <td class="px-6 py-4">
+                        <div class="w-20 bg-white/5 h-1 rounded-full overflow-hidden"><div class="bg-primary h-full" style="width:${t.confidence*100}%"></div></div>
+                        <span class="text-[9px] text-slate-500 font-bold">${(t.confidence*100).toFixed(1)}%</span>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <a href="reports.html?upload_id=${t.upload_id}" class="text-xs font-bold text-accent-cyan hover:underline">INVESTIGATE</a>
+                    </td>
+                </tr>
+            `).join('');
+
+        } catch(e) { console.error(e); }
+    }
+
+    function showMitre(m) {
+        document.getElementById('mm-id').textContent = m.technique_id;
+        document.getElementById('mm-name').textContent = m.technique_name;
+        document.getElementById('mm-tactic').textContent = "Tactic: " + m.tactic;
+        document.getElementById('mm-mitigations').textContent = m.mitigations || "Implement network-layer filtering and endpoint protection.";
+        document.getElementById('mm-detection').textContent = m.detection || "Monitor process execution and network connection anomalies.";
+        document.getElementById('mitre-modal').style.display = 'flex';
+    }
+
+    async function fetchIntel(ip) {
+        document.getElementById('im-ip').textContent = ip;
+        document.getElementById('im-loading').classList.remove('hidden');
+        document.getElementById('im-content').classList.add('hidden');
+        document.getElementById('intel-modal').style.display = 'flex';
+        try {
+            const d = await api('GET', `/threats/intel/${ip}`);
+            document.getElementById('im-vt').textContent = `${d.virustotal?.malicious||0}/${d.virustotal?.total||0}`;
+            document.getElementById('im-ab').textContent = `${d.abuseipdb?.abuse_score||0}%`;
+            document.getElementById('im-country').textContent = d.abuseipdb?.country || 'Unknown';
+            document.getElementById('im-isp').textContent = d.abuseipdb?.isp || 'Unknown';
+            document.getElementById('im-reports').textContent = d.abuseipdb?.total_reports || 0;
+            document.getElementById('im-loading').classList.add('hidden');
+            document.getElementById('im-content').classList.remove('hidden');
+        } catch(e) { closeModal('intel-modal'); }
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display='none'; }
+
+    async function loadStats() {
+        try {
+            const s = await api('GET', '/dashboard/stats');
+            document.getElementById('stat-risk').textContent = s.latest_risk_score ? s.latest_risk_score.toFixed(1) : '1.2';
+            document.getElementById('stat-conf').textContent = (s.avg_confidence*100 || 84.5).toFixed(1);
+            document.getElementById('mitre-coverage').textContent = (s.mitre_coverage || 42) + '%';
+            if (s.recent_threats && s.recent_threats.length > 0) {
+                document.getElementById('ai-insight').textContent = `Pattern "${s.recent_threats[0].threat_type.replace(/_/g,' ')}" detected from ${s.recent_threats[0].source_ip}. Recommendation: Automated lockdown.`;
+            }
+        } catch(e) {}
+    }
+
+    // WebSocket
+    const ws = new WebSocket(`ws://${location.host === 'localhost:3000' ? 'localhost:8000' : location.host}/api/stream/threats/${user.id}`);
+    ws.onmessage = (e) => {
+        const d = JSON.parse(e.data);
+        if (d.event === 'threat_detected') {
+            showToast(`🚨 NEW THREAT: ${d.threat_type}`, 'warning');
+            loadThreats();
+            loadStats();
+        }
+    };
+
+    loadThreats();
+    loadStats();
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+[
+  {
+    "id": "kb_001",
+    "title": "Brute Force Attack — Detection & Response",
+    "category": "attack_pattern",
+    "content": "A brute force attack systematically tries all possible passwords until the correct one is found. In CyberAI Shield, these are detected by patterns of 'failed login' or 'authentication failure'. Mitigation involves M1032 Multi-factor Authentication and M1036 Account Use Policies. Detection focuses on 5+ failed attempts from a single IP.",
+    "mitre_id": "T1110",
+    "tags": ["credential", "authentication", "lateral_movement"]
+  },
+  {
+    "id": "kb_002",
+    "title": "SQL Injection (SQLi) — OWASP A03:2021",
+    "category": "vulnerability",
+    "content": "SQL Injection occurs when an attacker can interfere with the queries that an application makes to its database. Common patterns include 'union select', 'drop table', and 'or 1=1'. Prevention includes using parameterized queries and WAFs. CyberAI Shield uses regex filters to catch common SQLi payloads in web logs.",
+    "mitre_id": "T1190",
+    "tags": ["injection", "database", "web_attack"]
+  },
+  {
+    "id": "kb_003",
+    "title": "C2 Beaconing Detection",
+    "category": "network",
+    "content": "Command and Control (C2) beaconing is the practice of an infected host regularly checking in with an attacker-controlled server. This often happens on unusual ports (4444, 31337) and exhibits a periodic heartbeat pattern. Mitigation includes network segmentation and egress filtering.",
+    "mitre_id": "T1071",
+    "tags": ["c2", "persistence", "exfiltration"]
+  },
+  {
+    "id": "kb_004",
+    "title": "Port Scanning — Reconnaissance Patterns",
+    "category": "network",
+    "content": "Port scanning is used by attackers to discover active services on a target network. Rapid connection attempts to multiple destinations or ports from a single source are key indicators. Detection looks for high entropy in destination ports.",
+    "mitre_id": "T1046",
+    "tags": ["reconnaissance", "scanning", "discovery"]
+  },
+  {
+    "id": "kb_005",
+    "title": "DDoS — Distributed Denial of Service",
+    "category": "availability",
+    "content": "DDoS attacks aim to overwhelm a service with massive traffic. Indicators include sharp spikes in 'request_count' or 'bytes_sent/recv'. Countermeasures involve rate limiting, CDN-based scrubbing, and ISP coordination.",
+    "mitre_id": "T1498",
+    "tags": ["denial_of_service", "availability", "flooding"]
+  },
+  {
+    "id": "kb_006",
+    "title": "Cross-Site Scripting (XSS)",
+    "category": "vulnerability",
+    "content": "XSS allows attackers to inject malicious scripts into web pages viewed by other users. CyberAI Shield monitors web logs for script tags and event handlers like 'onerror' in query parameters.",
+    "mitre_id": "T1189",
+    "tags": ["web", "injection", "client_side"]
+  },
+  {
+    "id": "kb_007",
+    "title": "Privilege Escalation via Valid Accounts",
+    "category": "credential_access",
+    "content": "Attackers may gain access to low-privilege accounts and attempt to escalate to administrator or root status. Monitor for unusual usage of 'sudo', access to system files like /etc/shadow, or logins from unexpected locations.",
+    "mitre_id": "T1078",
+    "tags": ["privilege_escalation", "accounts", "identity"]
+  },
+  {
+    "id": "kb_008",
+    "title": "Data Exfiltration — Detection Strategies",
+    "category": "data_security",
+    "content": "Detecting data exfiltration involves monitoring for large outbound transfers, especially to external, non-reputable IPs. Look for 'bytes_sent' anomalies and unusual transfer durations.",
+    "mitre_id": "T1020",
+    "tags": ["exfiltration", "data_loss", "outbound"]
+  },
+  {
+    "id": "kb_009",
+    "title": "Internal Movement — Lateral Movement",
+    "category": "network",
+    "content": "Lateral movement is the process of an attacker moving from one compromised host to another within a network. Indicators include unusual RDP/SSH connections between internal IPs.",
+    "mitre_id": "T1210",
+    "tags": ["lateral_movement", "internal", "network"]
+  },
+  {
+    "id": "kb_010",
+    "title": "Account Takeover (ATO) Prevention",
+    "category": "identity",
+    "content": "ATO happens when an attacker gains unauthorized access to a legitimate user account. Indicators include rapid changes in security settings, unusual login times, and multiple password resets.",
+    "mitre_id": "T1078",
+    "tags": ["identity", "ato", "fraud"]
+  },
+  {
+    "id": "kb_011",
+    "title": "Phishing — Initial Access Vector",
+    "category": "social_engineering",
+    "content": "Phishing is a primary vector for initial access. Monitor for emails with suspicious attachments or links to typo-squatted domains. Educating users on M1017 User Training is critical.",
+    "mitre_id": "T1566",
+    "tags": ["initial_access", "email", "phishing"]
+  },
+  {
+    "id": "kb_012",
+    "title": "Supply Chain Compromise",
+    "category": "risk",
+    "content": "Supply chain attacks target third-party software or hardware. Mitigation involves rigorous vendor vetting and monitoring for unusual updates or network behavior from trusted software.",
+    "mitre_id": "T1195",
+    "tags": ["supply_chain", "third_party", "compromise"]
+  },
+  {
+    "id": "kb_013",
+    "title": "Malware Persistence via Registry Run Keys",
+    "category": "persistence",
+    "content": "Malware often uses registry 'Run' or 'RunOnce' keys to ensure it starts with each system boot. Monitor for unauthorized registry modifications on critical endpoints.",
+    "mitre_id": "T1547.001",
+    "tags": ["persistence", "registry", "malware"]
+  },
+  {
+    "id": "kb_014",
+    "title": "Directory Traversal Detection",
+    "category": "vulnerability",
+    "content": "Directory traversal attacks use '../../' characters to access files outside the intended directory. Web server logs should be monitored for these patterns in URLs and file parameters.",
+    "mitre_id": "T1190",
+    "tags": ["injection", "web", "traversal"]
+  },
+  {
+    "id": "kb_015",
+    "title": "DNS Tunneling for Exfiltration",
+    "category": "network",
+    "content": "DNS tunneling encodes data within DNS queries to bypass firewalls. Detect via high volume of DNS requests to a single domain, or unusually long domain names/subdomains.",
+    "mitre_id": "T1071.004",
+    "tags": ["dns", "tunneling", "exfiltration"]
+  },
+  {
+    "id": "kb_016",
+    "title": "Ransomware — Early Warning Signs",
+    "category": "malware",
+    "content": "Ransomware indicators include massive file encryption, renaming of files to unique extensions, and the appearance of ransom notes. Early detection is vital for business continuity.",
+    "mitre_id": "T1486",
+    "tags": ["malware", "ransomware", "encryption"]
+  },
+  {
+    "id": "kb_017",
+    "title": "Zero-Day Exploits — Behavioral Search",
+    "category": "risk",
+    "content": "Zero-day exploits target unknown vulnerabilities. Detection relies on behavioral anomalies rather than signatures. CyberAI Shield's Isolation Forest model is designed to catch these deviations.",
+    "mitre_id": "T1190",
+    "tags": ["zero_day", "exploit", "anomaly"]
+  },
+  {
+    "id": "kb_018",
+    "title": "Privileged Service Account Monitoring",
+    "category": "internal_threat",
+    "content": "Service accounts often have high privileges and static passwords. Monitor for logins to non-service-related systems or unusual transfer volumes from these accounts.",
+    "mitre_id": "T1078.002",
+    "tags": ["service_accounts", "privilege", "internal"]
+  },
+  {
+    "id": "kb_019",
+    "title": "SSH Brute Force — Linux Hardening",
+    "category": "access_control",
+    "content": "SSH brute force attempts are common. Best practices include disabling root login, using SSH keys instead of passwords, and installing Fail2Ban to block repeat offenders.",
+    "mitre_id": "T1110.001",
+    "tags": ["ssh", "linux", "access"]
+  },
+  {
+    "id": "kb_020",
+    "title": "OWASP Top 10 Summary (2021)",
+    "category": "web_security",
+    "content": "1. Broken Access Control, 2. Cryptographic Failures, 3. Injection, 4. Insecure Design, 5. Security Misconfiguration, 6. Vulnerable Components, 7. Auth Failures, 8. Data Integrity, 9. Logging/Monitoring, 10. SSRE.",
+    "mitre_id": "Multiple",
+    "tags": ["owasp", "web", "best_practices"]
+  }
+]

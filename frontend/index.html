@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | SOC Dashboard</title>
+<link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in" id="dashboard-main">
+
+    <div class="page-header-row page-header">
+      <div>
+        <div class="page-title">SOC Dashboard</div>
+        <div class="page-subtitle">Real-time threat monitoring &amp; situational awareness</div>
+      </div>
+      <div class="flex gap-10">
+        <button class="btn btn-ghost btn-sm" onclick="loadStats()">↺ Refresh</button>
+        <button class="btn btn-primary btn-sm" onclick="window.location.href='upload-logs.html'">⬆ Upload Logs</button>
+      </div>
+    </div>
+
+    <!-- KPI Stats -->
+    <div class="grid grid-5 gap-16 mb24 stagger" id="kpi-grid">
+      <div class="card card-glow">
+        <div class="card-sub">Total Uploads</div>
+        <div class="stat-value text-cyan" id="stat-uploads">--</div>
+        <div class="stat-label">Log Files</div>
+      </div>
+      <div class="card">
+        <div class="card-sub">Threats Detected</div>
+        <div class="stat-value" id="stat-threats" style="color:var(--orange)">--</div>
+        <div class="stat-label">All Time</div>
+      </div>
+      <div class="card">
+        <div class="card-sub">Critical Threats</div>
+        <div class="stat-value" id="stat-critical" style="color:var(--red)">--</div>
+        <div class="stat-label">Severity: Critical</div>
+      </div>
+      <div class="card">
+        <div class="card-sub">High Risk</div>
+        <div class="stat-value" id="stat-high" style="color:var(--orange)">--</div>
+        <div class="stat-label">Severity: High</div>
+      </div>
+      <div class="card card-glow">
+        <div class="card-sub">Risk Score</div>
+        <div class="stat-value" id="stat-risk" style="color:var(--cyan)">--</div>
+        <div class="stat-label">Current Score</div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-2 gap-16 mb24">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Attack Type Distribution</div>
+          <span class="badge badge-medium">LIVE</span>
+        </div>
+        <div id="type-bars" class="flex flex-col gap-10">
+          <div class="text-muted text-xs">Loading metrics...</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Severity Exposure</div>
+          <span class="badge badge-medium">LIVE</span>
+        </div>
+        <div id="severity-bars" class="flex flex-col gap-10"></div>
+      </div>
+    </div>
+
+    <!-- Recent Threats Table -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Recent Threat Events</div>
+        <a href="threat-analysis.html" class="btn btn-outline btn-sm">View All →</a>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Detected</th>
+              <th>Threat Type</th>
+              <th>Source IP</th>
+              <th>Severity</th>
+              <th>Confidence</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="recent-tbody">
+            <tr><td colspan="6" class="text-center text-muted text-xs" style="padding:32px">Awaiting log ingestion...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('dashboard');
+  if (!requireAuth()) throw '';
+
+  async function loadStats() {
+    try {
+      const stats = await api('GET', '/dashboard/stats');
+
+      document.getElementById('stat-uploads').textContent  = stats.total_uploads ?? '0';
+      document.getElementById('stat-threats').textContent  = (stats.total_threats ?? 0).toLocaleString();
+      document.getElementById('stat-critical').textContent = (stats.severity_counts?.critical ?? 0);
+      document.getElementById('stat-high').textContent     = (stats.severity_counts?.high ?? 0);
+      document.getElementById('stat-risk').textContent     = (stats.latest_risk_score ?? 0).toFixed(1);
+
+      // Attack Types
+      const types = stats.type_counts || {};
+      const typeTotal = Object.values(types).reduce((a,b) => a+b, 0) || 1;
+      document.getElementById('type-bars').innerHTML = Object.entries(types)
+        .sort((a,b) => b[1]-a[1]).slice(0,5)
+        .map(([t,cnt]) => {
+          const pct = (cnt/typeTotal*100).toFixed(0);
+          return `<div>
+            <div class="flex justify-between text-xs mb4"><span class="mono">${t.replace(/_/g,' ').toUpperCase()}</span><span class="text-cyan">${pct}%</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>`;
+        }).join('') || '<div class="text-muted text-xs">No data yet</div>';
+
+      // Severity
+      const sev = stats.severity_counts || {};
+      const sevTotal = Object.values(sev).reduce((a,b) => a+b, 0) || 1;
+      const sevColors = { critical: 'red', high: 'orange', medium: '', low: 'green' };
+      document.getElementById('severity-bars').innerHTML = ['critical','high','medium','low'].map(s => {
+        const cnt = sev[s] || 0;
+        const pct = (cnt/sevTotal*100).toFixed(0);
+        return `<div>
+          <div class="flex justify-between text-xs mb4"><span class="uppercase tracking-wide">${s}</span><span>${cnt}</span></div>
+          <div class="progress-track"><div class="progress-fill ${sevColors[s]}" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+
+      // Table
+      const recent = stats.recent_threats || [];
+      if (recent.length > 0) {
+        document.getElementById('recent-tbody').innerHTML = recent.map(t => `
+          <tr>
+            <td class="mono text-xs text-disabled">${relTime(t.detected_at)}</td>
+            <td class="font-bold">${threatIcon(t.threat_type)} ${(t.threat_type||'').toUpperCase().replace(/_/g,' ')}</td>
+            <td class="mono text-xs text-cyan">${t.source_ip || '--'}</td>
+            <td>${severityBadge(t.severity)}</td>
+            <td class="text-xs font-bold">${((t.confidence||0)*100).toFixed(1)}%</td>
+            <td><a href="threat-analysis.html" class="btn btn-outline btn-sm">Analyze</a></td>
+          </tr>`).join('');
+      }
+    } catch(e) { console.warn('Dashboard stats error:', e); }
+  }
+
+  loadStats();
+  setInterval(loadStats, 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | Incident Reports</title>
+<link rel="stylesheet" href="css/main.css"/>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in">
+
+    <div class="page-header-row page-header">
+      <div>
+        <div class="page-title">Incident Reports</div>
+        <div class="page-subtitle">AI-generated analysis reports for detected incidents</div>
+      </div>
+      <div class="flex gap-10 flex-wrap">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="search-inc" placeholder="Search incidents..." oninput="loadReports()">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openRagModal()">⚡ AI Explainer</button>
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="grid grid-3 gap-16 mb24 stagger">
+      <div class="card card-glow">
+        <div class="card-sub">Total Reports</div>
+        <div class="stat-value text-cyan" id="rp-total">--</div>
+        <div class="stat-label">All Incidents</div>
+      </div>
+      <div class="card">
+        <div class="card-sub">Critical Reports</div>
+        <div class="stat-value" style="color:var(--red)" id="rp-critical">--</div>
+        <div class="stat-label">Severity: Critical</div>
+      </div>
+      <div class="card">
+        <div class="card-sub">Last Updated</div>
+        <div class="stat-value text-xs" id="rp-last" style="font-size:14px;font-family:var(--mono)">--</div>
+        <div class="stat-label">Timestamp</div>
+      </div>
+    </div>
+
+    <!-- Reports Table -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Incident Log</div>
+        <span class="badge badge-medium" id="inc-count">-- items</span>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Severity</th>
+              <th>Threat Type</th>
+              <th>Source IP</th>
+              <th>Created</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="reports-tbody">
+            <tr><td colspan="7" class="text-center text-muted" style="padding:40px">Loading reports...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- RAG Modal -->
+<div class="modal-overlay hidden" id="rag-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('rag-modal').classList.add('hidden')">✕</button>
+    <div class="modal-title">⚡ AI RAG Explainer</div>
+    <div class="modal-sub">Ask the AI to explain any incident or threat pattern</div>
+    <div class="form-group">
+      <textarea id="rag-query" class="form-input" rows="3" placeholder="e.g. Explain the latest brute force attack patterns..." style="resize:vertical"></textarea>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="runRag()">Analyze with AI</button>
+    <div id="rag-result" class="ai-insight mt16 hidden"></div>
+  </div>
+</div>
+
+<!-- Report Detail Modal -->
+<div class="modal-overlay hidden" id="report-modal">
+  <div class="modal" style="max-width:640px">
+    <button class="modal-close" onclick="document.getElementById('report-modal').classList.add('hidden')">✕</button>
+    <div class="modal-title" id="rm-title">Incident Report</div>
+    <div class="modal-sub" id="rm-sub"></div>
+    <div id="rm-body" style="white-space:pre-wrap;font-size:13px;line-height:1.7;color:var(--txt2)"></div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('incidents');
+  if (!requireAuth()) throw '';
+
+  let allReports = [];
+
+  async function loadReports() {
+    const q = document.getElementById('search-inc').value.toLowerCase();
+    try {
+      if (!allReports.length) {
+        allReports = await api('GET', '/reports/');
+        const crit = allReports.filter(r => r.severity === 'critical').length;
+        document.getElementById('rp-total').textContent    = allReports.length;
+        document.getElementById('rp-critical').textContent = crit;
+        if (allReports.length) document.getElementById('rp-last').textContent = relTime(allReports[0].created_at);
+      }
+      const list = allReports.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+      document.getElementById('inc-count').textContent = list.length + ' items';
+      document.getElementById('reports-tbody').innerHTML = list.length ? list.map(r => `
+        <tr style="cursor:pointer" onclick="openReport(${r.id})">
+          <td class="mono text-xs text-disabled">#${r.id}</td>
+          <td class="font-bold">${r.title || 'Incident #' + r.id}</td>
+          <td>${severityBadge(r.severity)}</td>
+          <td class="mono text-xs">${(r.threat_type||'').replace(/_/g,' ').toUpperCase()}</td>
+          <td class="mono text-xs text-cyan">${r.source_ip || '--'}</td>
+          <td class="mono text-xs text-disabled">${relTime(r.created_at)}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openReport(${r.id})">View</button></td>
+        </tr>`).join('') :
+        '<tr><td colspan="7" class="text-center text-muted" style="padding:40px">No reports found</td></tr>';
+    } catch(e) {
+      document.getElementById('reports-tbody').innerHTML =
+        '<tr><td colspan="7" class="text-center text-muted" style="padding:40px">Error loading reports. Is backend running?</td></tr>';
+    }
+  }
+
+  async function openReport(id) {
+    try {
+      const r = await api('GET', `/reports/${id}`);
+      document.getElementById('rm-title').textContent = r.title || 'Incident #' + id;
+      document.getElementById('rm-sub').textContent = `Severity: ${r.severity} · ${relTime(r.created_at)}`;
+      document.getElementById('rm-body').textContent = r.content || r.summary || 'No content available.';
+      document.getElementById('report-modal').classList.remove('hidden');
+    } catch(e) { toast('Error loading report', 'error'); }
+  }
+
+  function openRagModal() { document.getElementById('rag-modal').classList.remove('hidden'); }
+
+  async function runRag() {
+    const q = document.getElementById('rag-query').value.trim();
+    if (!q) return;
+    const res = document.getElementById('rag-result');
+    res.classList.remove('hidden');
+    res.textContent = '⟳ Analyzing...';
+    try {
+      const data = await api('POST', '/reports/rag', { query: q });
+      res.innerHTML = `<div class="ai-insight-label">AI Response</div><div class="ai-insight-text">${data.answer || data.response || 'No response'}</div>`;
+    } catch(e) { res.textContent = 'Error: ' + e.message; }
+  }
+
+  loadReports();
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CyberAI Shield | SOC Chatbot</title>
+<link rel="stylesheet" href="css/main.css"/>
+<style>
+  .chat-shell {
+    display: flex; flex-direction: column;
+    height: calc(100vh - var(--nav-h) - var(--status-h) - 48px);
+    min-height: 500px;
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <main class="main-content content-pad fade-in">
+
+    <div class="page-header-row page-header mb12">
+      <div>
+        <div class="page-title">SOC Chatbot</div>
+        <div class="page-subtitle">AI-powered SOC analyst — ask about threats, incidents, and security posture</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="clearChat()">🗑 Clear Chat</button>
+    </div>
+
+    <div class="card chat-shell" style="padding:0">
+      <div id="chat-msgs" class="chat-msgs">
+        <div class="chat-msg bot">
+          <div class="ai-insight-label mb4">🤖 CyberAI SOC Analyst</div>
+          Hello! I'm your AI-powered SOC analyst. I can help you analyze threats, investigate incidents, and answer questions about your security posture. What would you like to know?
+        </div>
+      </div>
+
+      <div class="chip-group">
+        <span class="chip" onclick="sendQuick(this)">What are the latest threats?</span>
+        <span class="chip" onclick="sendQuick(this)">Show critical incidents</span>
+        <span class="chip" onclick="sendQuick(this)">Explain brute force attacks</span>
+        <span class="chip" onclick="sendQuick(this)">What is my risk score?</span>
+        <span class="chip" onclick="sendQuick(this)">Suggest threat mitigations</span>
+      </div>
+
+      <div class="chat-input-row">
+        <input id="chat-input" class="chat-input" placeholder="Ask the SOC analyst..." 
+               onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}">
+        <button class="btn btn-primary" onclick="sendMsg()" id="send-btn">Send ⟶</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  buildLayout('chatbot');
+  if (!requireAuth()) throw '';
+
+  let conversationId = null;
+  const msgs = document.getElementById('chat-msgs');
+
+  function addMsg(content, role) {
+    const div = document.createElement('div');
+    div.className = `chat-msg ${role}`;
+    if (role === 'bot') {
+      div.innerHTML = `<div class="ai-insight-label mb4">🤖 CyberAI SOC Analyst</div>${content}`;
+    } else {
+      div.innerHTML = `<strong>You:</strong> ${content}`;
+    }
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function addTyping() {
+    const div = document.createElement('div');
+    div.className = 'chat-msg bot';
+    div.id = 'typing-indicator';
+    div.innerHTML = `<div class="ai-insight-label mb4">🤖 CyberAI SOC Analyst</div><span style="color:var(--txt3);animation:pulse 1s infinite">Analyzing...</span>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  async function sendMsg() {
+    const input = document.getElementById('chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    addMsg(text, 'user');
+    const typing = addTyping();
+    document.getElementById('send-btn').disabled = true;
+    try {
+      const res = await api('POST', '/chatbot/chat', { message: text, conversation_id: conversationId });
+      conversationId = res.conversation_id;
+      typing.remove();
+      addMsg(res.response || res.message || 'No response', 'bot');
+    } catch(e) {
+      typing.remove();
+      addMsg('Error: ' + e.message + '. Is backend running?', 'bot');
+    }
+    document.getElementById('send-btn').disabled = false;
+    input.focus();
+  }
+
+  function sendQuick(el) {
+    document.getElementById('chat-input').value = el.textContent;
+    sendMsg();
+  }
+
+  function clearChat() {
+    conversationId = null;
+    msgs.innerHTML = `<div class="chat-msg bot"><div class="ai-insight-label mb4">🤖 CyberAI SOC Analyst</div>Chat cleared. How can I help you?</div>`;
+  }
+</script>
+</body>
+</html>

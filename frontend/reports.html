@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Incident Reports - CyberAI Shield</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#06b6d4",
+                        "accent-blue": "#00f2ff",
+                        "background-light": "#f8f5f8",
+                        "background-dark": "#020617",
+                    },
+                    fontFamily: { "display": ["Space Grotesk"] },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    </style>
+    <link href="css/main.css" rel="stylesheet"/>
+</head>
+<body class="bg-background-dark font-display text-slate-100 overflow-x-hidden">
+
+<div id="reports-content" class="space-y-8">
+
+
+    <div class="p-8 space-y-8">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white/5 border border-white/10 p-6 rounded-xl glass-card-glow">
+                <p class="text-sm font-medium text-slate-400 mb-1">Total Incidents</p>
+                <p id="stat-total" class="text-3xl font-bold text-slate-100">--</p>
+            </div>
+            <div class="bg-white/5 border border-white/10 p-6 rounded-xl glass-card-glow text-rose-500">
+                <p class="text-sm font-medium text-slate-400 mb-1">Critical Threats</p>
+                <p id="stat-critical" class="text-3xl font-bold text-rose-500">--</p>
+            </div>
+            <div class="bg-white/5 border border-white/10 p-6 rounded-xl glass-card-glow">
+                <p class="text-sm font-medium text-slate-400 mb-1">Avg Risk Score</p>
+                <p id="stat-risk" class="text-3xl font-bold text-primary">--</p>
+            </div>
+        </div>
+
+        <div class="bg-white/5 border border-white/10 rounded-2xl overflow-hidden glass-card-glow">
+            <div class="px-8 py-6 border-b border-white/10 flex items-center justify-between">
+                <div><h3 class="text-lg font-bold text-slate-100">Recent Incident Reports</h3></div>
+                <button onclick="loadReports()" class="text-xs text-primary font-bold hover:underline">REFRESH DATA</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-white/5 text-slate-500 uppercase text-[10px] tracking-widest font-bold">
+                        <tr><th class="px-8 py-4">Incident ID</th><th class="px-8 py-4 text-center">Severity</th><th class="px-8 py-4">Threat Type</th><th class="px-8 py-4">Source IP</th><th class="px-8 py-4">Date</th><th class="px-8 py-4 text-right">Action</th></tr>
+                    </thead>
+                    <tbody id="inc-tbody" class="divide-y divide-white/5 text-slate-300">
+                        <tr><td colspan="6" class="px-8 py-10 text-center text-slate-600">Loading incident data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- RAG Modal -->
+<div id="rag-modal" class="m-modal">
+    <div class="glass-nav max-w-lg w-full p-8 rounded-2xl border border-primary/30 relative">
+        <button onclick="closeModal('rag-modal')" class="absolute top-4 right-4 text-slate-500 hover:text-white">✕</button>
+        <h3 class="text-primary font-bold text-lg mb-4 flex items-center gap-2"><span class="material-symbols-outlined">smart_toy</span> AI RAG EXPLAINER</h3>
+        <div class="space-y-4">
+            <select id="rag-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white">
+                <option value="brute_force">Brute Force</option>
+                <option value="sql_injection">SQL Injection</option>
+                <option value="c2_beacon">C2 Beacon</option>
+            </select>
+            <input id="rag-ip" placeholder="Target IP..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white"/>
+            <textarea id="rag-behavior" rows="3" placeholder="Describe suspicious activity..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-white"></textarea>
+            <button id="rag-btn" onclick="submitRag()" class="w-full bg-primary text-white font-bold py-3 rounded-lg neon-blue-glow">GENERATE EXPLANATION</button>
+        </div>
+        <div id="rag-result" class="hidden mt-6 pt-6 border-t border-white/10 space-y-4 max-h-[300px] overflow-y-auto">
+            <p id="rag-exp" class="text-sm text-slate-300 leading-relaxed"></p>
+            <div class="bg-white/5 p-4 rounded-lg text-[10px] text-slate-500 font-mono" id="rag-meta"></div>
+        </div>
+    </div>
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script>
+    buildLayout('reports');
+    if(!requireAuth()) throw '';
+
+    async function loadReports() {
+        const q = document.getElementById('search-inc').value.toLowerCase();
+        try {
+            const reports = await api('GET', '/reports/');
+            const tbody = document.getElementById('inc-tbody');
+            
+            const filtered = reports.filter(r => 
+                `#INC-${r.id}`.toLowerCase().includes(q) || 
+                r.threat_type.toLowerCase().includes(q) ||
+                (r.source_ip||'').toLowerCase().includes(q)
+            );
+
+            // Stats
+            document.getElementById('stat-total').textContent = reports.length;
+            document.getElementById('stat-critical').textContent = reports.filter(r=>r.severity==='critical').length;
+            const avgRisk = reports.reduce((a,b)=>a+(b.risk_score||0),0) / (reports.length||1);
+            document.getElementById('stat-risk').textContent = avgRisk.toFixed(1);
+
+            if(!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-8 py-10 text-center text-slate-600">No matching reports found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => `
+                <tr class="hover:bg-white/5 transition-colors border-b border-white/5 last:border-0">
+                    <td class="px-8 py-5 text-sm font-mono text-primary font-bold">#INC-${r.id}</td>
+                    <td class="px-8 py-5 text-center">${severityBadge(r.severity)}</td>
+                    <td class="px-8 py-5 text-sm text-white font-bold">${r.threat_type.replace(/_/g,' ').toUpperCase()}</td>
+                    <td class="px-8 py-5 text-sm font-mono text-slate-400">${r.source_ip||'--'}</td>
+                    <td class="px-8 py-5 text-xs text-slate-500">${new Date(r.generated_at).toLocaleString()}</td>
+                    <td class="px-8 py-5 text-right">
+                        <button onclick="downloadPDF(${r.id})" class="neon-blue-glow bg-accent-blue text-background-dark font-bold text-[10px] px-4 py-2 rounded uppercase tracking-wider">
+                            PDF EXPORT
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch(e) {}
+    }
+
+    function downloadPDF(id) {
+        window.open(`${API_BASE}/reports/${id}/pdf?token=${Auth.getAccessToken()}`, '_blank');
+    }
+
+    function openRagModal() { document.getElementById('rag-modal').style.display='flex'; }
+    function closeModal(id) { document.getElementById(id).style.display='none'; }
+
+    async function submitRag() {
+        const btn = document.getElementById('rag-btn');
+        btn.disabled = true; btn.textContent = 'NEURAL ANALYSING...';
+        try {
+            const body = {
+                threat_type: document.getElementById('rag-type').value,
+                source_ip: document.getElementById('rag-ip').value,
+                behavior: document.getElementById('rag-behavior').value
+            };
+            const d = await api('POST', '/reports/rag/explain', body);
+            document.getElementById('rag-exp').textContent = d.explanation;
+            document.getElementById('rag-meta').innerHTML = `MITRE: ${d.mitre_mapping}<br><br>ACTIONS:<br>${d.recommended_actions.map(a=>'• '+a).join('<br>')}`;
+            document.getElementById('rag-result').classList.remove('hidden');
+        } catch(e) { showToast('RAG Failure: '+e.message, 'error'); }
+        finally { btn.disabled = false; btn.textContent = 'GENERATE EXPLANATION'; }
+    }
+
+    loadReports();
+</script>
+</body>
+</html>

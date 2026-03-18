@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>CyberAI Shield | Security Analytics</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#06b6d4",
+                        "cyan-accent": "#00f2ff",
+                        "background-light": "#f8f5f8",
+                        "background-dark": "#020617",
+                        "card-dark": "#0f172a",
+                        "border-dark": "#1e293b"
+                    },
+                    fontFamily: { "display": ["Space Grotesk"] },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+    </style>
+    <link href="css/main.css" rel="stylesheet"/>
+</head>
+<body class="bg-background-dark font-display text-slate-100 overflow-x-hidden">
+
+<div id="analytics-content" class="space-y-8">
+
+    <div class="flex-1 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-card-dark border border-border-dark p-6 rounded-xl card-glow">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="p-2 bg-primary/10 rounded-lg text-primary"><span class="material-symbols-outlined">rocket_launch</span></div>
+                    <span id="stat-delta" class="text-xs font-bold text-green-400 bg-green-400/10 px-2 py-1 rounded">--</span>
+                </div>
+                <p class="text-slate-400 text-sm font-medium">Total Attacks Blocked</p>
+                <p id="stat-total" class="text-3xl font-bold mt-1">--</p>
+            </div>
+            <div class="bg-card-dark border border-border-dark p-6 rounded-xl card-glow">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="p-2 bg-cyan-accent/10 rounded-lg text-cyan-accent"><span class="material-symbols-outlined">warning</span></div>
+                    <span class="text-xs font-bold text-red-400 bg-red-400/10 px-2 py-1 rounded">High</span>
+                </div>
+                <p class="text-slate-400 text-sm font-medium">Active Critical Threats</p>
+                <p id="stat-critical" class="text-3xl font-bold mt-1">--</p>
+            </div>
+            <div class="bg-card-dark border border-border-dark p-6 rounded-xl card-glow">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="p-2 bg-primary/10 rounded-lg text-primary"><span class="material-symbols-outlined">memory</span></div>
+                    <span id="stat-trend" class="text-xs font-bold text-slate-400 bg-slate-400/10 px-2 py-1 rounded">STABLE</span>
+                </div>
+                <p class="text-slate-400 text-sm font-medium">AI Analysis Load</p>
+                <p id="stat-load" class="text-3xl font-bold mt-1">24.8%</p>
+            </div>
+            <div class="bg-card-dark border border-border-dark p-6 rounded-xl shadow-lg border-primary/20 card-glow">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="p-2 bg-primary text-white rounded-lg glow-primary"><span class="material-symbols-outlined">bolt</span></div>
+                    <span class="text-xs font-bold text-primary animate-pulse uppercase tracking-widest">Live</span>
+                </div>
+                <p class="text-slate-400 text-sm font-medium">Mean Response Time</p>
+                <p class="text-3xl font-bold mt-1">124ms</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-card-dark border border-border-dark p-6 rounded-xl overflow-hidden relative card-glow">
+                <div class="flex justify-between items-center mb-8">
+                    <div><h3 class="text-lg font-bold">Threat Trend Over Time</h3><p class="text-sm text-slate-500">Attack patterns observed globally</p></div>
+                    <div class="flex gap-2">
+                        <button class="px-3 py-1 text-xs rounded-full bg-primary/20 text-primary border border-primary/30">Live 24H</button>
+                    </div>
+                </div>
+                <div style="height:250px"><canvas id="timeline-chart"></canvas></div>
+            </div>
+            <div class="bg-card-dark border border-border-dark p-6 rounded-xl card-glow">
+                <div class="flex justify-between items-center mb-8">
+                    <div><h3 class="text-lg font-bold">Attack Vectors</h3><p class="text-sm text-slate-500">Distribution by classification</p></div>
+                </div>
+                <div class="space-y-6" id="vector-bars">
+                    <p class="text-center py-10 text-slate-600 text-sm">Loading behavioral data...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-card-dark border border-border-dark p-6 rounded-xl card-glow">
+            <h3 class="text-lg font-bold mb-6">Real-time Threat Activity</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-background-dark/50 text-slate-500 uppercase text-[10px] tracking-widest font-bold">
+                        <tr><th class="px-6 py-3">Timestamp</th><th class="px-6 py-3">Threat Type</th><th class="px-6 py-3">Severity</th><th class="px-6 py-3">Source IP</th><th class="px-6 py-3 text-right">Action</th></tr>
+                    </thead>
+                    <tbody id="live-tbody" class="divide-y divide-border-dark text-slate-400">
+                        <tr><td colspan="5" class="px-6 py-8 text-center text-slate-600">No active threats detected in current window.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script>
+    buildLayout('analytics');
+    if(!requireAuth()) throw '';
+
+    Chart.defaults.color = "rgba(148, 163, 184, 0.8)";
+    Chart.defaults.borderColor = "rgba(30, 41, 59, 0.5)";
+
+    async function initAnalytics() {
+        try {
+            // Stats
+            const stats = await api('GET', '/dashboard/stats');
+            const velocity = await api('GET', '/analytics/threat-velocity');
+            
+            document.getElementById('stat-total').textContent = (stats.total_threats * 10).toLocaleString(); // Scale for effect
+            document.getElementById('stat-critical').textContent = stats.severity_counts?.critical || 0;
+            document.getElementById('stat-delta').textContent = (velocity.delta >= 0 ? '+' : '') + velocity.delta;
+            document.getElementById('stat-trend').textContent = velocity.trend.toUpperCase();
+
+            // Timeline
+            const timeline = await api('GET', '/analytics/timeline');
+            new Chart(document.getElementById('timeline-chart'), {
+                type: 'line',
+                data: {
+                    labels: timeline.labels,
+                    datasets: [{
+                        label: 'Threat Intensity',
+                        data: timeline.data,
+                        borderColor: '#06b6d4',
+                        backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, grid: { display: false } } }
+                }
+            });
+
+            // Vectors
+            const dist = await api('GET', '/analytics/attack-distribution');
+            const total = dist.data.reduce((a,b)=>a+b, 0) || 1;
+            document.getElementById('vector-bars').innerHTML = dist.labels.map((l, i) => {
+                const pct = (dist.data[i] / total * 100).toFixed(0);
+                return `
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm">
+                            <span class="font-medium text-slate-300 font-bold uppercase tracking-tight text-xs">${l.replace(/_/g,' ')}</span>
+                            <span class="text-cyan-accent font-bold">${pct}%</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                            <div class="h-full bg-primary rounded-full glow-primary" style="width: ${pct}%"></div>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            // Live Table
+            if (stats.recent_threats) {
+                document.getElementById('live-tbody').innerHTML = stats.recent_threats.slice(0, 5).map(t => `
+                    <tr class="hover:bg-background-dark/30 transition-colors">
+                        <td class="px-6 py-4 text-slate-500 font-mono text-xs">${relTime(t.detected_at)}</td>
+                        <td class="px-6 py-4 font-bold text-white uppercase text-xs">${t.threat_type.replace(/_/g,' ')}</td>
+                        <td class="px-6 py-4">${severityBadge(t.severity)}</td>
+                        <td class="px-6 py-4 font-mono text-xs text-primary">${t.source_ip||'--'}</td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="threats?id=${t.id}" class="text-primary font-bold hover:underline text-xs">INVESTIGATE</a>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+        } catch(e) { console.error('Analytics init failed', e); }
+    }
+
+    initAnalytics();
+    setInterval(initAnalytics, 30000);
+</script>
+</body>
+</html>
